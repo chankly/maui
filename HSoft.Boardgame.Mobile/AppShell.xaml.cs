@@ -15,6 +15,7 @@ namespace HSoft.Boardgame.Mobile
 
             InitializeComponent();
             Routing.RegisterRoute(nameof(GameFormView), typeof(GameFormView));
+            Routing.RegisterRoute(nameof(GameDetailView), typeof(GameDetailView));
         }
 
         protected override async void OnHandlerChanged()

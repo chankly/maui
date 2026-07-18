@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="HSoft.Boardgame.Mobile.Views.Game.GameDetailView"
+             xmlns:vm="clr-namespace:HSoft.Boardgame.Mobile.ViewModels.Game"
+             xmlns:models="clr-namespace:HSoft.Boardgame.Models.GameSession.Response;assembly=HSoft.Boardgame.Models"
+             x:DataType="vm:GameDetailViewModel"
+             Title="Session Details">
+    <ScrollView>
+        <VerticalStackLayout Padding="16" Spacing="12">
+
+            <!-- Loading / Busy indicator -->
+            <ActivityIndicator IsRunning="{Binding IsBusy}"
+                               IsVisible="{Binding IsBusy}"
+                               HeightRequest="40"
+                               Color="#6750A4"
+                               HorizontalOptions="Center" />
+
+            <!-- Error message -->
+            <Border IsVisible="{Binding HasError}"
+                    Stroke="Red"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 8"
+                    Padding="12,10"
+                    BackgroundColor="#FFF0F0">
+                <Label Text="{Binding ErrorMessage}"
+                       FontSize="14"
+                       TextColor="Red" />
+            </Border>
+
+            <!-- Detail content (visible when loaded and no error) -->
+            <VerticalStackLayout Spacing="12"
+                                 IsVisible="{Binding IsNotBusy}">
+
+                <!-- Title -->
+                <Label Text="{Binding Detail.Title}"
+                       FontSize="24"
+                       FontAttributes="Bold" />
+
+                <!-- Full badge -->
+                <HorizontalStackLayout Spacing="8" IsVisible="{Binding Detail.IsFull}">
+                    <Border Stroke="Red"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 4"
+                            Padding="8,2"
+                            BackgroundColor="#FFF0F0">
+                        <Label Text="Full"
+                               TextColor="Red"
+                               FontSize="12"
+                               FontAttributes="Bold" />
+                    </Border>
+                </HorizontalStackLayout>
+
+                <!-- Description -->
+                <Label Text="{Binding Detail.Description}"
+                       FontSize="15"
+                       TextColor="Gray"
+                       IsVisible="{Binding Detail.Description, Converter={x:Null}}" />
+
+                <!-- Scheduled date/time -->
+                <VerticalStackLayout Spacing="2">
+                    <Label Text="Date &amp; Time"
+                           FontSize="12"
+                           TextColor="{AppThemeBinding Light=Gray, Dark=#AAAAAA}"
+                           FontAttributes="Bold" />
+                    <Label Text="{Binding Detail.ScheduledAtUtc, StringFormat='{0:ddd, MMM d, yyyy · HH:mm} UTC'}"
+                           FontSize="15" />
+                </VerticalStackLayout>
+
+                <!-- Owner -->
+                <VerticalStackLayout Spacing="2">
+                    <Label Text="Created by"
+                           FontSize="12"
+                           TextColor="{AppThemeBinding Light=Gray, Dark=#AAAAAA}"
+                           FontAttributes="Bold" />
+                    <Label Text="{Binding Detail.Owner.DisplayName}"
+                           FontSize="15" />
+                </VerticalStackLayout>
+
+                <!-- Separator -->
+                <BoxView HeightRequest="1"
+                         Color="{AppThemeBinding Light=LightGray, Dark=#333333}"
+                         Margin="0,4" />
+
+                <!-- Participants header -->
+                <Label Text="{Binding Detail.Participants.Count, StringFormat='Participants ({0})'}"
+                       FontSize="16"
+                       FontAttributes="Bold" />
+
+                <!-- Participants list -->
+                <CollectionView ItemsSource="{Binding Detail.Participants}">
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="models:ParticipantInfo">
+                            <Border Stroke="{AppThemeBinding Light=LightGray, Dark=#333333}"
+                                    StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 8"
+                                    Padding="12,10"
+                                    Margin="0,3"
+                                    BackgroundColor="{AppThemeBinding Light=#FAFAFA, Dark=#1C1C1E}">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <!-- Avatar initial -->
+                                    <Border Grid.Column="0"
+                                            WidthRequest="36"
+                                            HeightRequest="36"
+                                            BackgroundColor="#6750A4"
+                                            StrokeThickness="0"
+                                            StrokeShape="RoundRectangle 18"
+                                            Margin="0,0,10,0">
+                                        <Label Text="{Binding DisplayName, StringFormat='{0}'}"
+                                               FontSize="14"
+                                               TextColor="White"
+                                               HorizontalOptions="Center"
+                                               VerticalOptions="Center" />
+                                    </Border>
+
+                                    <!-- Name and email -->
+                                    <VerticalStackLayout Grid.Column="1"
+                                                         VerticalOptions="Center"
+                                                         Spacing="1">
+                                        <Label Text="{Binding DisplayName}"
+                                               FontSize="14"
+                                               FontAttributes="Bold"
+                                               LineBreakMode="TailTruncation" />
+                                        <Label Text="{Binding Email}"
+                                               FontSize="12"
+                                               TextColor="Gray"
+                                               LineBreakMode="TailTruncation" />
+                                    </VerticalStackLayout>
+
+                                    <!-- Joined date -->
+                                    <Label Grid.Column="2"
+                                           Text="{Binding JoinedAtUtc, StringFormat='{0:MMM d}'}"
+                                           FontSize="11"
+                                           TextColor="Gray"
+                                           VerticalOptions="Center" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                    <CollectionView.EmptyView>
+                        <Label Text="No participants yet"
+                               FontSize="14"
+                               TextColor="Gray"
+                               HorizontalOptions="Center"
+                               Padding="0,10" />
+                    </CollectionView.EmptyView>
+                </CollectionView>
+
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

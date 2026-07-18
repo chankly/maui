@@ -5,6 +5,7 @@ using HSoft.Boardgame.Mobile.Services;
 using HSoft.Boardgame.Mobile.Views.Game;
 using HSoft.Boardgame.Models.GameSession.Request;
 using HSoft.Boardgame.Models.GameSession.Response;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 
 
@@ -37,6 +38,15 @@ namespace HSoft.Boardgame.Mobile.ViewModels.Game
         private async Task NavigateToCreateSessionAsync()
         {
             await NavigationService.NavigateToAsync(nameof(GameFormView));
+        }
+
+        [RelayCommand]
+        private async Task NavigateToDetailAsync(Guid gameSessionId)
+        {
+            await NavigationService.NavigateToAsync(nameof(GameDetailView), new Dictionary<string, object>
+            {
+                { "gameId", gameSessionId.ToString() }
+            });
         }
 
         public override async Task InitializeAsync()

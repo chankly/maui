@@ -33,6 +33,7 @@ public class SearchGameSessionsQueryHandler
             var response = sessions
                 .Select(s => new GameSessionSearchResponse
                 {
+                    Id = s.Id,
                     Title = s.Title,
                     ScheduledAtUtc = s.ScheduledAtUtc,
                     IsFull = s.IsFull()

@@ -46,6 +46,7 @@ namespace HSoft.Boardgame.Mobile
             builder.Services.AddScoped<LoginViewModel>();
             builder.Services.AddScoped<GameFormViewModel>();
             builder.Services.AddScoped<GameMainViewModel>();
+            builder.Services.AddScoped<GameDetailViewModel>();
             return builder;
         }
 
@@ -71,6 +72,7 @@ namespace HSoft.Boardgame.Mobile
             builder.Services.AddScoped<LoginView>();
             builder.Services.AddScoped<GameMainView>();
             builder.Services.AddScoped<GameFormView>();
+            builder.Services.AddScoped<GameDetailView>();
             return builder;
         }
     }
