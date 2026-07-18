@@ -1,0 +1,6 @@
+@HSoft.Boardgame.Api_HostAddress = http://localhost:5206
+
+GET {{HSoft.Boardgame.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

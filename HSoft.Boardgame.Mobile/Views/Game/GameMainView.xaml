@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="HSoft.Boardgame.Mobile.Views.Game.GameMainView"
+             xmlns:local="clr-namespace:HSoft.Boardgame.Mobile"
+             xmlns:vm="clr-namespace:HSoft.Boardgame.Mobile.ViewModels.Game"
+             xmlns:converters="clr-namespace:HSoft.Boardgame.Mobile.Infrastructure.Converters"
+             xmlns:models="clr-namespace:HSoft.Boardgame.Models.GameSession.Response;assembly=HSoft.Boardgame.Models"
+             xmlns:toolkit="http://schemas.syncfusion.com/maui/toolkit"
+             x:DataType="vm:GameMainViewModel"
+             Title="Boardgame Club">
+    <ContentPage.Resources>
+        <converters:DateHasSessionsConverter x:Key="DateHasSessionsConverter" />
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="Auto,*,Auto" Padding="12" RowSpacing="8">
+        <!-- User info + create button + month summary -->
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Padding="4,4,4,0">
+            <Label Grid.Column="0"
+                   Text="{Binding Source={x:Static local:ApplicationState.AuthenticatedUser}, Path=User.Name}"
+                   FontSize="16" FontAttributes="Bold"
+                   VerticalOptions="Center" />
+            <Label Grid.Column="1"
+                   Text="{Binding MonthSessionCount, StringFormat='· {0} sessions this month'}"
+                   FontSize="14" TextColor="Gray"
+                   VerticalOptions="Center" />
+            <Button Grid.Column="2"
+                    Text="+"
+                    Command="{Binding NavigateToCreateSessionCommand}"
+                    FontSize="20" FontAttributes="Bold"
+                    WidthRequest="44" HeightRequest="44"
+                    CornerRadius="22"
+                    Padding="0"
+                    BackgroundColor="#6750A4"
+                    TextColor="White"
+                    VerticalOptions="Center" />
+        </Grid>
+
+        <!-- Syncfusion monthly calendar -->
+        <toolkit:SfCalendar Grid.Row="1"
+                             DisplayDate="{Binding DisplayDate, Mode=TwoWay}"
+                             SelectedDate="{Binding SelectedDate, Mode=TwoWay}"
+                             SelectionMode="Single"
+                             AllowViewNavigation="False"
+                             NavigationDirection="Horizontal">
+            <toolkit:SfCalendar.MonthView>
+                <toolkit:CalendarMonthView NumberOfVisibleWeeks="6">
+                    <toolkit:CalendarMonthView.CellTemplate>
+                        <DataTemplate>
+                            <Grid RowDefinitions="Auto,*" Padding="1">
+                                <Label Text="{Binding Date.Day}"
+                                       HorizontalOptions="Center"
+                                       VerticalOptions="Center"
+                                       FontSize="14" />
+                                <!-- Badge dot for dates that have game sessions -->
+                                <Border
+                                    Grid.Row="1"
+                                    WidthRequest="6"
+                                    HeightRequest="6"
+                                    BackgroundColor="{AppThemeBinding Light=#6750A4, Dark=#D0BCFF}"
+                                    StrokeThickness="0"
+                                    HorizontalOptions="Center"
+                                    VerticalOptions="Center"
+                                    IsVisible="{Binding Date, Converter={StaticResource DateHasSessionsConverter}}">
+                                    <Border.StrokeShape>
+                                        <RoundRectangle CornerRadius="3"/>
+                                    </Border.StrokeShape>
+                                </Border>
+                            </Grid>
+                        </DataTemplate>
+                    </toolkit:CalendarMonthView.CellTemplate>
+                </toolkit:CalendarMonthView>
+            </toolkit:SfCalendar.MonthView>
+        </toolkit:SfCalendar>
+
+        <!-- Sessions list for the selected day -->
+        <Grid Grid.Row="2" RowDefinitions="Auto,*" MinimumHeightRequest="100">
+            <Label Grid.Row="0"
+                   FontSize="15" FontAttributes="Bold" Padding="4,8,4,4">
+                <Label.Text>
+                    <Binding Path="SelectedDate" StringFormat="Sessions on {0:ddd, MMM d}">
+                        <Binding.FallbackValue>
+                            <x:String>Select a date</x:String>
+                        </Binding.FallbackValue>
+                    </Binding>
+                </Label.Text>
+            </Label>
+
+            <CollectionView Grid.Row="1"
+                            ItemsSource="{Binding SelectedDaySessions}">
+                <CollectionView.EmptyView>
+                    <Label Text="No sessions on this day"
+                           FontSize="14" TextColor="Gray"
+                           HorizontalOptions="Center"
+                           VerticalOptions="Center"
+                           Padding="20" />
+                </CollectionView.EmptyView>
+
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="models:GameSessionSearchResponse">
+                        <Border Stroke="{AppThemeBinding Light=LightGray, Dark=#333333}"
+                                StrokeThickness="1"
+                                StrokeShape="RoundRectangle 8"
+                                Padding="12,10"
+                                Margin="0,3"
+                                BackgroundColor="{AppThemeBinding Light=#FAFAFA, Dark=#1C1C1E}">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                    <Label Text="{Binding Title}"
+                                           FontSize="15" FontAttributes="Bold"
+                                           LineBreakMode="TailTruncation"
+                                           MaxLines="1" />
+                                    <Label Text="{Binding ScheduledAtUtc, StringFormat='{0:ddd, MMM d · HH:mm} UTC'}"
+                                           FontSize="12" TextColor="Gray" />
+                                </VerticalStackLayout>
+                                <Label Grid.Column="1"
+                                       Text="Full"
+                                       FontSize="11"
+                                       TextColor="Red"
+                                       IsVisible="{Binding IsFull}"
+                                       VerticalOptions="Center" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </Grid>
+    </Grid>
+</ContentPage>

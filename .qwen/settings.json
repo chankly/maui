@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dotnet *)",
+      "Bash(findstr *)",
+      "Bash(dir *)",
+      "Bash(replace *)",
+      "Bash(add-type *)",
+      "Bash($asm *)",
+      "Bash('c:\\users\\hevia\\.nuget\\packages\\syncfusion.maui.toolkit\\1.0.10\\lib\\net10.0\\syncfusion.maui.toolkit.dll')",
+      "Bash($asm.getexportedtypes)",
+      "Bash(where-object *)",
+      "Bash(select-object *)",
+      "Bash(format-table *)",
+      "Agent(Explore)"
+    ]
+  },
+  "$version": 4
+}

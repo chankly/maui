@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="HSoft.Boardgame.Api/HSoft.Boardgame.Api.csproj" />
+  <Project Path="HSoft.Boardgame.Mobile/HSoft.Boardgame.Mobile.csproj">
+    <Deploy Solution="Debug|*" />
+  </Project>
+  <Project Path="HSoft.Boardgame.Models/HSoft.Boardgame.Models.csproj" />
+</Solution>

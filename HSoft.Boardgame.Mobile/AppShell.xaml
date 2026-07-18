@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Shell
+    x:Class="HSoft.Boardgame.Mobile.AppShell"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:local="clr-namespace:HSoft.Boardgame.Mobile"
+    xmlns:views="clr-namespace:HSoft.Boardgame.Mobile.Views"
+    xmlns:gameViews="clr-namespace:HSoft.Boardgame.Mobile.Views.Game"
+    Shell.FlyoutBehavior="Flyout"
+    Shell.BackgroundColor="#2B0B98"
+    Shell.ForegroundColor="White"
+    Shell.TitleColor="White"
+    Title="HSoft.Boardgame.Mobile">
+
+    <ShellContent Title="Login" ContentTemplate="{DataTemplate views:LoginView}" Route="LoginView" FlyoutItemIsVisible="False" />
+
+    <FlyoutItem Title="Inicio" Route="Main">
+        <ShellContent
+            Title="Games"
+            Route="GameMainView"
+            ContentTemplate="{DataTemplate gameViews:GameMainView}" />
+    </FlyoutItem>
+
+    <MenuFlyoutItem
+        Text="Crear sesión"
+        Clicked="MenuFlyoutItem_Clicked" />
+</Shell>
