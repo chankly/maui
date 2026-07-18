@@ -7,11 +7,13 @@ namespace HSoft.Boardgame.Mobile.Services.Impl
 {
     public sealed class AuthService : IAuthService
     {
-        IPreferences _preferences;
+        private readonly IPreferences _preferences;
+        private readonly INavigationService _navigationService;
 
-        public AuthService(IPreferences preferences)
+        public AuthService(IPreferences preferences, INavigationService navigationService)
         {
-            _preferences = preferences;    
+            _preferences = preferences;
+            _navigationService = navigationService;
         }
 
         public async Task<AuthenticatedResponse> LoginWithGoogleAsync(CancellationToken cancellationToken = default)
@@ -31,6 +33,13 @@ namespace HSoft.Boardgame.Mobile.Services.Impl
 
             _preferences.SetObject(Constants.PreferencesKeys.AuthenticatedUser, response);
             return response;
+        }
+
+        public Task LogoutAsync()
+        {
+            _preferences.Remove(Constants.PreferencesKeys.AuthenticatedUser);
+            ApplicationState.SetUser(null);
+            return _navigationService.NavigateToAsync("//LoginView");
         }
 
         private async Task<WebAuthenticatorResult> LaunchAuthenticator()

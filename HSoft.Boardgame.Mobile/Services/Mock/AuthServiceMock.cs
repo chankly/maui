@@ -11,6 +11,13 @@ namespace HSoft.Boardgame.Mobile.Services.Mock
             _preferences = preferences;
         }
 
+        public Task LogoutAsync()
+        {
+            _preferences.Remove(Constants.PreferencesKeys.AuthenticatedUser);
+            ApplicationState.SetUser(null);
+            return Task.CompletedTask;
+        }
+
         public Task<AuthenticatedResponse> LoginWithGoogleAsync(CancellationToken cancellationToken = default)
         {
             var accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJmNzM3YjQ3Zi04MGUzLTQ5ZWMtOTcwNy1lNzAwNWMxY2E2NjIiLCJlbWFpbCI6ImhldmlhaW5jb2duaXRvQGdtYWlsLmNvbSIsImp0aSI6IjIwMzg4NGEyLWM4MGYtNDJmMS04MWYzLTViNDFiMjhlZDFhYSIsImV4cCI6MTc4NDI5OTYyOSwiaXNzIjoiSFNvZnQuQm9hcmRnYW1lLkFwaSIsImF1ZCI6IkhTb2Z0LkJvYXJkZ2FtZS5Nb2JpbGUifQ.Mfxap7rMKy0HHBGNkSQA73cSi9Lwi8WdZuSf_3sgxuk";

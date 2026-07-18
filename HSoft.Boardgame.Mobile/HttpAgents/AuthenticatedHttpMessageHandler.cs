@@ -3,165 +3,167 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HSoft.Boardgame.Mobile.Infrastructure.Extensions;
+using HSoft.Boardgame.Mobile.Services;
 using HSoft.Boardgame.Models.RefreshToken.Request;
 using HSoft.Boardgame.Models.User.Response;
 
 namespace HSoft.Boardgame.Mobile.HttpAgents;
 
-public class AuthenticatedHttpMessageHandler : DelegatingHandler
+public sealed class AuthenticatedHttpMessageHandler : DelegatingHandler
 {
-    private readonly IPreferences _preferences;
+    private static readonly SemaphoreSlim RefreshLock = new(1, 1);
 
-    public AuthenticatedHttpMessageHandler(IPreferences preferences)
+    // Refrescamos el token unos minutos antes de que expire realmente
+    private static readonly TimeSpan TokenExpirationSkew = TimeSpan.FromMinutes(2);
+
+    private readonly IPreferences _preferences;
+    private readonly IAuthService _authService;
+
+    public AuthenticatedHttpMessageHandler(
+        IPreferences preferences,
+        IAuthService authService)
     {
         _preferences = preferences;
+        _authService = authService;
     }
 
-    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    protected override async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken)
     {
         var authData = await TryGetFreshAuthDataAsync(cancellationToken);
 
         if (authData != null)
         {
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", authData.AccessToken);
+            request.Headers.Authorization =
+                new AuthenticationHeaderValue("Bearer", authData.AccessToken);
         }
 
         var response = await base.SendAsync(request, cancellationToken);
 
-        // Safety net: if the server rejects the token despite our proactive check,
-        // try a one-time refresh and retry
-        if (response.StatusCode == HttpStatusCode.Unauthorized && authData != null)
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
-            response.Dispose();
-
-            var refreshed = await TryRefreshAndStoreAsync(authData.RefreshToken, cancellationToken);
-            if (refreshed != null)
-            {
-                var retryRequest = await CloneRequestAsync(request, cancellationToken);
-                retryRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", refreshed.AccessToken);
-                return await base.SendAsync(retryRequest, cancellationToken);
-            }
+            await _authService.LogoutAsync();
         }
 
         return response;
     }
 
-    /// <summary>
-    /// Retrieves a valid auth session. If the stored access token is expired,
-    /// attempts a proactive refresh using the stored refresh token.
-    /// </summary>
-    private async Task<AuthenticatedResponse?> TryGetFreshAuthDataAsync(CancellationToken ct)
+    private async Task<AuthenticatedResponse?> TryGetFreshAuthDataAsync(
+        CancellationToken cancellationToken)
     {
-        var authData = _preferences.GetObject<AuthenticatedResponse>(Constants.PreferencesKeys.AuthenticatedUser);
-        if (authData == null) return null;
+        var authData = _preferences.GetObject<AuthenticatedResponse>(
+            Constants.PreferencesKeys.AuthenticatedUser);
 
-        if (IsTokenExpired(authData.AccessToken))
-        {
-            authData = await TryRefreshAndStoreAsync(authData.RefreshToken, ct);
-        }
+        if (authData == null)
+            return null;
 
-        return authData;
+        if (!IsTokenExpired(authData.AccessToken))
+            return authData;
+
+        return await TryRefreshAndStoreAsync(
+            authData.RefreshToken,
+            cancellationToken);
     }
 
-    /// <summary>
-    /// Calls the backend refresh endpoint with the given refresh token.
-    /// On success, stores the new auth response and returns it.
-    /// On failure, clears stored auth and returns null.
-    /// </summary>
-    private async Task<AuthenticatedResponse?> TryRefreshAndStoreAsync(string refreshToken, CancellationToken ct)
+    private async Task<AuthenticatedResponse?> TryRefreshAndStoreAsync(
+        string refreshToken,
+        CancellationToken cancellationToken)
     {
+        await RefreshLock.WaitAsync(cancellationToken);
+
         try
         {
+            // Mientras esperábamos, otra petición podría haber refrescado el token.
+            var current = _preferences.GetObject<AuthenticatedResponse>(
+                Constants.PreferencesKeys.AuthenticatedUser);
+
+            if (current != null && !IsTokenExpired(current.AccessToken))
+            {
+                return current;
+            }
+
             using var refreshClient = new HttpClient
             {
                 BaseAddress = new Uri(Constants.AuthKeys.ApiBaseUrl)
             };
 
-            var response = await refreshClient.PostAsJsonAsync("/auth/refresh", new RefreshTokenRequest(refreshToken), ct);
+            var response = await refreshClient.PostAsJsonAsync(
+                "/auth/refresh",
+                new RefreshTokenRequest(refreshToken),
+                cancellationToken);
 
             if (!response.IsSuccessStatusCode)
             {
-                _preferences.Remove(Constants.PreferencesKeys.AuthenticatedUser);
-                ApplicationState.SetUser(null!);
                 return null;
             }
 
-            var newAuth = await response.Content.ReadFromJsonAsync<AuthenticatedResponse>(cancellationToken: ct);
+            var newAuth = await response.Content.ReadFromJsonAsync<AuthenticatedResponse>(
+                cancellationToken: cancellationToken);
+
             if (newAuth == null)
             {
-                _preferences.Remove(Constants.PreferencesKeys.AuthenticatedUser);
-                ApplicationState.SetUser(null!);
                 return null;
             }
 
-            // Store without expiration wrapper — this handler manages freshness via JWT exp claim
-            _preferences.SetObject(Constants.PreferencesKeys.AuthenticatedUser, newAuth);
+            _preferences.SetObject(
+                Constants.PreferencesKeys.AuthenticatedUser,
+                newAuth);
+
             ApplicationState.SetUser(newAuth);
+
             return newAuth;
         }
         catch
         {
             return null;
         }
+        finally
+        {
+            RefreshLock.Release();
+        }
     }
 
-    /// <summary>
-    /// Decodes the JWT payload (base64) and checks the "exp" claim (Unix seconds)
-    /// against the current UTC time.
-    /// </summary>
     private static bool IsTokenExpired(string accessToken)
     {
         try
         {
             var parts = accessToken.Split('.');
-            if (parts.Length < 2) return true;
+
+            if (parts.Length < 2)
+                return true;
 
             var payload = parts[1];
-            var mod = payload.Length % 4;
-            var padded = mod switch
-            {
-                2 => payload + "==",
-                3 => payload + "=",
-                _ => payload
-            };
 
-            var jsonBytes = Convert.FromBase64String(padded);
-            using var doc = JsonDocument.Parse(jsonBytes);
-
-            if (doc.RootElement.TryGetProperty("exp", out var expProp) && expProp.ValueKind == JsonValueKind.Number)
+            switch (payload.Length % 4)
             {
-                var expUnix = expProp.GetInt64();
-                return DateTimeOffset.FromUnixTimeSeconds(expUnix) <= DateTimeOffset.UtcNow;
+                case 2:
+                    payload += "==";
+                    break;
+
+                case 3:
+                    payload += "=";
+                    break;
+            }
+
+            var jsonBytes = Convert.FromBase64String(payload);
+
+            using var document = JsonDocument.Parse(jsonBytes);
+
+            if (document.RootElement.TryGetProperty("exp", out var exp) &&
+                exp.ValueKind == JsonValueKind.Number)
+            {
+                var expiration =
+                    DateTimeOffset.FromUnixTimeSeconds(exp.GetInt64());
+
+                return expiration <= DateTimeOffset.UtcNow.Add(TokenExpirationSkew);
             }
         }
         catch
         {
-            // If we can't decode, treat as expired so refresh logic kicks in
+            // Si no podemos interpretar el token, lo tratamos como expirado.
         }
 
         return true;
-    }
-
-    /// <summary>
-    /// Clones an HttpRequestMessage so it can be retried with a new token.
-    /// </summary>
-    private static async Task<HttpRequestMessage> CloneRequestAsync(HttpRequestMessage request, CancellationToken ct)
-    {
-        var clone = new HttpRequestMessage(request.Method, request.RequestUri);
-
-        if (request.Content != null)
-        {
-            var contentBytes = await request.Content.ReadAsByteArrayAsync(ct);
-            clone.Content = new ByteArrayContent(contentBytes);
-            if (request.Content.Headers.ContentType != null)
-                clone.Content.Headers.ContentType = request.Content.Headers.ContentType;
-        }
-
-        foreach (var header in request.Headers)
-        {
-            clone.Headers.TryAddWithoutValidation(header.Key, header.Value);
-        }
-
-        return clone;
     }
 }
